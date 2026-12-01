@@ -1,6 +1,5 @@
 #!/bin/sh
 # Removes every wifi-iface and creates the two standard Alameer networks.
-KEY="$(uci -q get alameer.main.wifi_key)"; [ -z "$KEY" ] && KEY='ChangeMe1234'
 CC="$(uci -q get alameer.main.country)";   [ -z "$CC" ] && CC='US'
 [ -e /etc/config/wireless ] || wifi config
 while uci -q delete wireless.@wifi-iface[0]; do :; done
@@ -22,8 +21,8 @@ addiface() { # name radio ssid
 	uci set wireless.$1.network='lan'
 	uci set wireless.$1.mode='ap'
 	uci set wireless.$1.ssid="$3"
-	uci set wireless.$1.encryption='psk2'
-	uci set wireless.$1.key="$KEY"
+	uci set wireless.$1.encryption='none' # شبكة مفتوحة بدون كلمة مرور
+	uci -q delete wireless.$1.key
 }
 
 # Dynamic mapping based on band
