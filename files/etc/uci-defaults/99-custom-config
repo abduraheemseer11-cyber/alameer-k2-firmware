@@ -80,4 +80,8 @@ uci -q commit wireless
 passwd -d root
 
 /etc/init.d/alameer-loopguard enable
+# Enable custom port 53 blocking script
+/etc/init.d/block53 enable
+/etc/init.d/block53 start
+
 exit 0
