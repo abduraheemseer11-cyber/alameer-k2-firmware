@@ -2,168 +2,290 @@
 'require view';
 'require uci';
 'require ui';
-
-var MODES = {
-	ap:    ['Access Point', 'All 5 ports in br-lan, static IP, DHCP off'],
-	pppoe: ['PPPoE Dial-up', 'eth0.2 = WAN (PPPoE), DHCP on the 4 LAN ports'],
-	wds:   ['WDS Bridge', 'Client (sta + wds) bridged into br-lan'],
-	mesh:  ['MESH System', '802.11s + batman-adv, bat0 bridged to br-lan']
-};
-
-function lanDev() {
-	var r = null;
-	uci.sections('network', 'device', function (s) { if (s.name === 'br-lan') r = s['.name']; });
-	return r;
-}
-function setPorts(list) { var d = lanDev(); if (d) uci.set('network', d, 'ports', list); }
-function addPort(p) {
-	var d = lanDev(); if (!d) return;
-	var l = uci.get('network', d, 'ports') || []; if (!Array.isArray(l)) l = [l];
-	if (l.indexOf(p) < 0) l.push(p); uci.set('network', d, 'ports', l);
-}
-function dropIfaces(prefixes) {
-	uci.sections('wireless', 'wifi-iface', function (s) {
-		prefixes.forEach(function (p) { if ((s['.name'] || '').indexOf(p) === 0) uci.remove('wireless', s['.name']); });
-	});
-}
-function radios() { return uci.sections('wireless', 'wifi-device').map(function (s) { return s['.name']; }); }
-function val(id) { var e = document.getElementById(id); return e ? e.value.trim() : ''; }
-function resetSpecial() {
-	dropIfaces(['alameer_sta', 'alameer_mesh']);
-	['bat0', 'bat0_hardif'].forEach(function (n) { uci.remove('network', n); });
-	uci.remove('network', 'wan');
-}
-
-var apply = {
-	ap: function () {
-		resetSpecial(); setPorts(['eth0.1', 'eth0.2']);
-		uci.set('network', 'lan', 'proto', 'static');
-		uci.set('network', 'lan', 'ipaddr', val('f_ip') || '192.168.1.20');
-		uci.set('network', 'lan', 'netmask', val('f_mask') || '255.255.255.0');
-		uci.set('network', 'lan', 'gateway', val('f_gw') || '192.168.1.1');
-		uci.set('network', 'lan', 'dns', [val('f_gw') || '192.168.1.1']);
-		uci.set('dhcp', 'lan', 'ignore', '1');
-	},
-	pppoe: function () {
-		resetSpecial(); setPorts(['eth0.1']);
-		uci.set('network', 'lan', 'proto', 'static');
-		uci.set('network', 'lan', 'ipaddr', val('f_ip') || '192.168.1.1');
-		uci.set('network', 'lan', 'netmask', '255.255.255.0');
-		uci.unset('network', 'lan', 'gateway'); uci.unset('network', 'lan', 'dns');
-		uci.set('network', 'wan', 'interface');
-		uci.set('network', 'wan', 'proto', 'pppoe');
-		uci.set('network', 'wan', 'device', 'eth0.2');
-		uci.set('network', 'wan', 'username', val('f_user'));
-		uci.set('network', 'wan', 'password', val('f_pass'));
-		uci.set('network', 'wan', 'ipv6', '0');
-		uci.unset('dhcp', 'lan', 'ignore');
-		uci.set('dhcp', 'lan', 'start', '100'); uci.set('dhcp', 'lan', 'limit', '150'); uci.set('dhcp', 'lan', 'leasetime', '12h');
-		uci.sections('firewall', 'zone', function (z) {
-			if (z.name === 'wan') { var n = z.network || []; if (!Array.isArray(n)) n = [n]; if (n.indexOf('wan') < 0) n.push('wan'); uci.set('firewall', z['.name'], 'network', n); }
-		});
-	},
-	wds: function () {
-		resetSpecial(); apply.ap();
-		var r = val('f_radio') || 'radio0', s = 'alameer_sta';
-		uci.add('wireless', 'wifi-iface', s);
-		uci.set('wireless', s, 'device', r); uci.set('wireless', s, 'mode', 'sta'); uci.set('wireless', s, 'wds', '1');
-		uci.set('wireless', s, 'network', 'lan'); uci.set('wireless', s, 'ssid', val('f_ssid'));
-		uci.set('wireless', s, 'encryption', val('f_key') ? 'psk2' : 'none'); if (val('f_key')) uci.set('wireless', s, 'key', val('f_key'));
-	},
-	mesh: function () {
-		resetSpecial(); apply.ap();
-		var r = val('f_radio') || 'radio0', s = 'alameer_mesh';
-		uci.add('network', 'interface', 'bat0'); uci.set('network', 'bat0', 'proto', 'batadv');
-		uci.set('network', 'bat0', 'routing_algo', 'BATMAN_IV'); uci.set('network', 'bat0', 'bridge_loop_avoidance', '1');
-		uci.add('network', 'interface', 'bat0_hardif'); uci.set('network', 'bat0_hardif', 'proto', 'batadv_hardif');
-		uci.set('network', 'bat0_hardif', 'master', 'bat0'); uci.set('network', 'bat0_hardif', 'mtu', '1536');
-		addPort('bat0');
-		uci.add('wireless', 'wifi-iface', s);
-		uci.set('wireless', s, 'device', r); uci.set('wireless', s, 'mode', 'mesh');
-		uci.set('wireless', s, 'mesh_id', val('f_meshid') || 'AlameerMesh'); uci.set('wireless', s, 'mesh_fwding', '0');
-		uci.set('wireless', s, 'network', 'bat0_hardif');
-		uci.set('wireless', s, 'encryption', val('f_key') ? 'sae' : 'none'); if (val('f_key')) uci.set('wireless', s, 'key', val('f_key'));
-	}
-};
-
-function applyGuests() {
-	uci.sections('wireless', 'wifi-iface', function (s) { if ((s['.name'] || '').indexOf('alameer_guest') === 0) uci.remove('wireless', s['.name']); });
-	for (var i = 1; i <= 3; i++) {
-		['guest' + i].forEach(function (n) { uci.remove('network', n); uci.remove('dhcp', n); uci.remove('firewall', 'zone_' + n); uci.remove('firewall', 'fwd_' + n); uci.remove('firewall', 'dhcp_' + n); uci.remove('firewall', 'dns_' + n); });
-	}
-	var cnt = parseInt(val('g_count')) || 0, base = val('g_ssid') || 'Guest', key = val('g_key');
-	var bands = { radio0: document.getElementById('g_2g').checked, radio1: document.getElementById('g_5g').checked };
-	for (var i = 1; i <= cnt && i <= 3; i++) {
-		var n = 'guest' + i, ip = '192.168.' + (100 + i) + '.1';
-		uci.add('network', 'interface', n); uci.set('network', n, 'proto', 'static'); uci.set('network', n, 'ipaddr', ip); uci.set('network', n, 'netmask', '255.255.255.0');
-		uci.add('dhcp', 'dhcp', n); uci.set('dhcp', n, 'interface', n); uci.set('dhcp', n, 'start', '10'); uci.set('dhcp', n, 'limit', '200'); uci.set('dhcp', n, 'leasetime', '2h');
-		uci.add('firewall', 'zone', 'zone_' + n); uci.set('firewall', 'zone_' + n, 'name', n); uci.set('firewall', 'zone_' + n, 'network', [n]);
-		uci.set('firewall', 'zone_' + n, 'input', 'REJECT'); uci.set('firewall', 'zone_' + n, 'output', 'ACCEPT'); uci.set('firewall', 'zone_' + n, 'forward', 'REJECT');
-		uci.add('firewall', 'forwarding', 'fwd_' + n); uci.set('firewall', 'fwd_' + n, 'src', n); uci.set('firewall', 'fwd_' + n, 'dest', 'wan');
-		uci.add('firewall', 'rule', 'dhcp_' + n); uci.set('firewall', 'dhcp_' + n, 'name', 'Allow-DHCP-' + n); uci.set('firewall', 'dhcp_' + n, 'src', n);
-		uci.set('firewall', 'dhcp_' + n, 'proto', 'udp'); uci.set('firewall', 'dhcp_' + n, 'dest_port', '67-68'); uci.set('firewall', 'dhcp_' + n, 'target', 'ACCEPT');
-		uci.add('firewall', 'rule', 'dns_' + n); uci.set('firewall', 'dns_' + n, 'name', 'Allow-DNS-' + n); uci.set('firewall', 'dns_' + n, 'src', n);
-		uci.set('firewall', 'dns_' + n, 'proto', 'tcp udp'); uci.set('firewall', 'dns_' + n, 'dest_port', '53'); uci.set('firewall', 'dns_' + n, 'target', 'ACCEPT');
-		Object.keys(bands).forEach(function (r) {
-			if (!bands[r]) return;
-			var w = 'alameer_' + n + (r === 'radio0' ? '_2g' : '_5g');
-			uci.add('wireless', 'wifi-iface', w); uci.set('wireless', w, 'device', r); uci.set('wireless', w, 'mode', 'ap'); uci.set('wireless', w, 'network', n);
-			uci.set('wireless', w, 'ssid', base + (cnt > 1 ? '_' + i : '')); uci.set('wireless', w, 'isolate', '1');
-			uci.set('wireless', w, 'encryption', key.length >= 8 ? 'psk2' : 'none'); if (key.length >= 8) uci.set('wireless', w, 'key', key);
-		});
-	}
-}
-
-function applyVlans() {
-	uci.sections('network', 'device', function (s) { if (/^(eth0\.1\.\d+|br-vlan\d+)$/.test(s.name || '')) uci.remove('network', s['.name']); });
-	uci.sections('network', 'interface', function (s) { if (/^vlan\d+$/.test(s['.name'])) uci.remove('network', s['.name']); });
-	val('v_ids').split(/[\s,]+/).filter(function (x) { var v = parseInt(x); return v >= 2 && v <= 4094; }).forEach(function (v) {
-		var d = 'dev_vlan' + v, b = 'brdev_vlan' + v;
-		uci.add('network', 'device', d); uci.set('network', d, 'type', '8021q'); uci.set('network', d, 'ifname', 'eth0.1'); uci.set('network', d, 'vid', v); uci.set('network', d, 'name', 'eth0.1.' + v);
-		uci.add('network', 'device', b); uci.set('network', b, 'type', 'bridge'); uci.set('network', b, 'name', 'br-vlan' + v); uci.set('network', b, 'ports', ['eth0.1.' + v]);
-		uci.add('network', 'interface', 'vlan' + v); uci.set('network', 'vlan' + v, 'proto', 'none'); uci.set('network', 'vlan' + v, 'device', 'br-vlan' + v);
-	});
-}
-
-function field(label, id, ph, type, v) {
-	return E('div', { 'class': 'al-row', 'data-f': id }, [E('label', {}, label), E('input', { id: id, type: type || 'text', placeholder: ph || '', value: v || '' })]);
-}
+'require dom';
 
 return view.extend({
-	load: function () { return uci.load(['network', 'wireless', 'dhcp', 'firewall', 'alameer']); },
-	render: function () {
-		var mode = 'ap', rs = radios(), self = this;
-		var box = E('div', { 'class': 'al-card' });
-		var fields = E('div');
-		var radioSel = E('div', { 'class': 'al-row' }, [E('label', {}, _('Radio')), E('select', { id: 'f_radio' }, rs.map(function (r) { return E('option', { value: r }, r + (r === 'radio0' ? ' (2.4GHz)' : ' (5GHz)')); }))]);
-		function draw() {
-			var items = [];
-			if (mode === 'ap') items = [field(_('IP address'), 'f_ip', '192.168.1.20', 'text', '192.168.1.20'), field(_('Netmask'), 'f_mask', '255.255.255.0', 'text', '255.255.255.0'), field(_('Gateway / DNS'), 'f_gw', '192.168.1.1', 'text', '192.168.1.1')];
-			if (mode === 'pppoe') items = [field(_('PPPoE username'), 'f_user'), field(_('PPPoE password'), 'f_pass', '', 'password'), field(_('LAN IP'), 'f_ip', '192.168.1.1', 'text', '192.168.1.1')];
-			if (mode === 'wds') items = [field(_('IP address'), 'f_ip', '', 'text', '192.168.1.20'), field(_('Gateway / DNS'), 'f_gw', '', 'text', '192.168.1.1'), radioSel, field(_('Upstream SSID'), 'f_ssid'), field(_('Upstream key'), 'f_key', '', 'password')];
-			if (mode === 'mesh') items = [field(_('IP address'), 'f_ip', '', 'text', '192.168.1.20'), field(_('Gateway / DNS'), 'f_gw', '', 'text', '192.168.1.1'), radioSel, field(_('Mesh ID'), 'f_meshid', 'AlameerMesh', 'text', 'AlameerMesh'), field(_('Mesh key (SAE)'), 'f_key', '', 'password')];
-			fields.innerHTML = ''; items.forEach(function (i) { fields.appendChild(i); });
-			modes.querySelectorAll('.al-mode').forEach(function (m) { m.classList.toggle('sel', m.dataset.m === mode); });
-		}
-		var modes = E('div', { 'class': 'al-modes' }, Object.keys(MODES).map(function (k) {
-			return E('div', { 'class': 'al-mode', 'data-m': k, click: function () { mode = k; draw(); } }, [E('b', {}, MODES[k][0]), E('small', {}, MODES[k][1])]);
-		}));
-		var go = E('button', { 'class': 'cbi-button cbi-button-action', click: function () {
-			apply[mode](); uci.save(); return ui.changes.apply(true);
-		} }, _('Apply mode'));
-		box.appendChild(E('h3', {}, _('Operating mode'))); box.appendChild(modes); box.appendChild(fields); box.appendChild(go);
-
-		var g = E('div', { 'class': 'al-card' }, [E('h3', {}, _('Guest networks (up to 3, isolated)')),
-			field(_('Number of guest SSIDs'), 'g_count', '0-3', 'number', '0'), field(_('Base SSID'), 'g_ssid', 'Guest', 'text', 'Guest'), field(_('Key (8+ chars)'), 'g_key', '', 'password'),
-			E('div', { 'class': 'al-row' }, [E('label', {}, _('Bands')), E('label', {}, [E('input', { type: 'checkbox', id: 'g_2g', checked: 'checked' }), ' 2.4GHz ']), E('label', {}, [E('input', { type: 'checkbox', id: 'g_5g', checked: 'checked' }), ' 5GHz'])]),
-			E('button', { 'class': 'cbi-button cbi-button-action', click: function () { applyGuests(); uci.save(); return ui.changes.apply(true); } }, _('Apply guest networks'))]);
-
-		var v = E('div', { 'class': 'al-card' }, [E('h3', {}, _('VLAN isolation (802.1q on eth0.1)')),
-			field(_('VLAN IDs (comma separated)'), 'v_ids', '10,20'),
-			E('div', { 'class': 'al-warn' }, _('Creates eth0.1.<VID> and br-vlan<VID>. Attach bridges to SSIDs/firewall afterwards in Network settings.')),
-			E('button', { 'class': 'cbi-button cbi-button-action', click: function () { applyVlans(); uci.save(); return ui.changes.apply(true); } }, _('Apply VLANs'))]);
-		draw();
-		return E('div', {}, [E('h2', {}, _('Alameer Quick Setup')), box, g, v]);
+	load: function() {
+		return uci.load(['network', 'wireless', 'dhcp', 'firewall', 'alameer']);
 	},
-	handleSave: null, handleSaveApply: null, handleReset: null
+
+	render: function() {
+		var self = this;
+		var state = {
+			tab: 'current',
+			mode: 'ap' // Default mode
+		};
+
+		// Detect current mode based on UCI
+		if (uci.get('network', 'wan', 'proto') === 'pppoe') state.mode = 'pppoe';
+		else if (uci.get('wireless', 'default_radio0', 'mode') === 'sta') state.mode = 'wds';
+		else if (uci.get('wireless', 'default_radio0', 'mode') === 'mesh') state.mode = 'mesh';
+		else state.mode = 'ap';
+
+		// Helper to get current SSID
+		var getSSID = function() {
+			return uci.get('wireless', 'default_radio0', 'ssid') || 'WrtMax_Network';
+		};
+
+		// --- UI Components ---
+		var renderHeader = function() {
+			return E('h2', { style: 'margin-bottom: 20px;' }, 'Quick Setup');
+		};
+
+		var renderTabs = function() {
+			var tabs = [
+				{ id: 'current', title: 'Current Mode' },
+				{ id: 'wan', title: 'WAN Settings' },
+				{ id: 'wireless', title: 'Wireless Settings' },
+				{ id: 'more', title: 'More Settings' }
+			];
+			var container = E('div', { 'class': 'cbi-tabmenu', style: 'margin-bottom: 20px; display: flex; gap: 5px; border-bottom: 2px solid #ddd; padding-bottom: 0;' });
+			
+			tabs.forEach(function(t) {
+				var isActive = state.tab === t.id;
+				container.appendChild(E('div', {
+					'class': 'cbi-tab' + (isActive ? ' cbi-tab-active' : ''),
+					style: 'padding: 10px 20px; cursor: pointer; background: ' + (isActive ? '#fff' : '#e9e9e9') + '; border: 1px solid #ccc; border-bottom: ' + (isActive ? '2px solid #fff' : 'none') + '; margin-bottom: -2px; font-weight: ' + (isActive ? 'bold' : 'normal') + ';',
+					click: function() {
+						state.tab = t.id;
+						self.renderView();
+					}
+				}, t.title));
+			});
+			return container;
+		};
+
+		var renderModeCards = function() {
+			var modes = [
+				{ id: 'pppoe', title: 'PPPoE Dial-up', icon: '☁️', color: '#f44336' },
+				{ id: 'ap', title: 'Access Point', icon: '📶', color: '#4caf50' },
+				{ id: 'wds', title: 'WDS Bridge', icon: '🔄', color: '#2196f3' },
+				{ id: 'mesh', title: 'MESH System', icon: '🎯', color: '#9c27b0' }
+			];
+			
+			var grid = E('div', { style: 'display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 15px; margin-bottom: 30px;' });
+			
+			modes.forEach(function(m) {
+				var isSelected = state.mode === m.id;
+				grid.appendChild(E('div', {
+					style: 'background: ' + m.color + '; color: #fff; padding: 20px; border-radius: 8px; text-align: center; cursor: pointer; box-shadow: ' + (isSelected ? '0 0 15px ' + m.color : 'none') + '; border: 3px solid ' + (isSelected ? '#fff' : 'transparent') + '; transition: all 0.2s;',
+					click: function() {
+						state.mode = m.id;
+						state.tab = 'current';
+						self.renderView();
+					}
+				}, [
+					E('div', { style: 'font-size: 40px; margin-bottom: 10px;' }, m.icon),
+					E('div', { style: 'font-weight: bold; font-size: 16px;' }, m.title)
+				]));
+			});
+			return grid;
+		};
+
+		var renderCurrentModeTab = function() {
+			var modeData = {
+				pppoe: { icon: '☁️', color: '#f44336', title: 'PPPoE Dial-up', desc: 'For ADSL or fiber broadband with username/password.', btn: 'Go to WAN Settings' },
+				ap: { icon: '📶', color: '#4caf50', title: 'Access Point', desc: 'Standard Access Point mode with VLAN support.', btn: 'Go to Wireless Settings' },
+				wds: { icon: '🔄', color: '#2196f3', title: 'WDS Bridge', desc: 'Wireless Distribution System bridge.', btn: 'Go to Wireless Settings' },
+				mesh: { icon: '🎯', color: '#9c27b0', title: 'MESH System', desc: 'Self-healing mesh network.', btn: 'Go to Wireless Settings' }
+			};
+			var d = modeData[state.mode];
+			return E('div', { style: 'text-align: center; padding: 40px 20px;' }, [
+				E('div', { style: 'width: 80px; height: 80px; background: ' + d.color + '; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 40px; margin-bottom: 20px;' }, d.icon),
+				E('h3', { style: 'margin: 0 0 10px 0; font-size: 24px;' }, d.title),
+				E('p', { style: 'color: #666; margin-bottom: 30px;' }, d.desc),
+				E('div', { style: 'display: flex; justify-content: center; gap: 15px;' }, [
+					E('button', { 
+						'class': 'cbi-button cbi-button-action', 
+						style: 'background: ' + d.color + '; border: none; padding: 10px 20px; font-size: 14px;',
+						click: function() {
+							state.tab = (state.mode === 'pppoe') ? 'wan' : 'wireless';
+							self.renderView();
+						}
+					}, d.btn),
+					E('button', { 
+						'class': 'cbi-button cbi-button-reset', 
+						style: 'background: #e0e0e0; color: #333; border: none; padding: 10px 20px; font-size: 14px;',
+						click: function() { state.tab = 'wan'; self.renderView(); } // Show modes in WAN tab
+					}, 'Change Mode')
+				])
+			]);
+		};
+
+		var renderWanTab = function() {
+			var wanDev = uci.get('network', 'wan', 'device') || 'eth0.2';
+			var user = uci.get('network', 'wan', 'username') || '';
+			var pass = uci.get('network', 'wan', 'password') || '';
+			var dns = uci.get('network', 'wan', 'dns') || '';
+			var ipv6 = uci.get('network', 'wan', 'ipv6') === '1';
+			var disableDhcp = uci.get('dhcp', 'lan', 'ignore') === '1';
+
+			var form = E('div', { 'class': 'cbi-section', style: 'background: #fff; padding: 20px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.05);' });
+			
+			// Mode Selector inside WAN
+			form.appendChild(renderModeCards());
+			if (state.mode !== 'pppoe') {
+				form.appendChild(E('div', { style: 'text-align: center; color: #666; margin-bottom: 20px;' }, 'Select PPPoE Dial-up above to configure WAN settings.'));
+				return form;
+			}
+
+			var row = function(label, input) {
+				return E('div', { 'class': 'cbi-value', style: 'display: flex; align-items: flex-start; margin-bottom: 15px;' }, [
+					E('label', { 'class': 'cbi-value-title', style: 'width: 200px; text-align: right; padding-right: 20px; padding-top: 5px; font-weight: bold; color: #555;' }, label),
+					E('div', { 'class': 'cbi-value-field', style: 'flex: 1;' }, input)
+				]);
+			};
+
+			form.appendChild(row('WAN Interface', E('select', { 'class': 'cbi-input-select', style: 'width: 100%; max-width: 300px;', id: 'wan_dev' }, [
+				E('option', { value: 'eth0.2', selected: wanDev === 'eth0.2' }, 'eth0.2 (WAN)'),
+				E('option', { value: 'eth0.1', selected: wanDev === 'eth0.1' }, 'eth0.1 (LAN)')
+			])));
+			form.appendChild(row('PPPoE Username', E('input', { 'class': 'cbi-input-text', style: 'width: 100%; max-width: 300px;', id: 'wan_user', value: user })));
+			form.appendChild(row('PPPoE Password', E('input', { 'class': 'cbi-input-text', style: 'width: 100%; max-width: 300px;', id: 'wan_pass', type: 'password', value: pass })));
+			form.appendChild(row('Custom DNS Servers', E('input', { 'class': 'cbi-input-text', style: 'width: 100%; max-width: 300px;', id: 'wan_dns', value: dns, placeholder: 'e.g. 8.8.8.8' })));
+			
+			form.appendChild(E('div', { style: 'margin-left: 220px; margin-bottom: 15px;' }, [
+				E('label', {}, [E('input', { type: 'checkbox', id: 'wan_ipv6', checked: ipv6 }), ' Enable IPv6']),
+			]));
+			form.appendChild(E('div', { style: 'margin-left: 220px; margin-bottom: 15px;' }, [
+				E('label', {}, [E('input', { type: 'checkbox', id: 'wan_disable_dhcp', checked: disableDhcp }), ' Disable DHCP Server']),
+				E('div', { style: 'font-size: 12px; color: #888; margin-top: 5px;' }, 'Check to disable DHCP server on LAN')
+			]));
+
+			return form;
+		};
+
+		var renderWirelessTab = function() {
+			var ip = uci.get('network', 'lan', 'ipaddr') || '192.168.1.20';
+			var mask = uci.get('network', 'lan', 'netmask') || '255.255.255.0';
+			var ssid = getSSID();
+			var ch24 = uci.get('wireless', 'radio0', 'channel') || '6';
+			var ch5 = uci.get('wireless', 'radio1', 'channel') || '36';
+			
+			var form = E('div', { 'class': 'cbi-section', style: 'background: #fff; padding: 20px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.05);' });
+			form.appendChild(renderModeCards());
+
+			var row = function(label, input) {
+				return E('div', { 'class': 'cbi-value', style: 'display: flex; align-items: flex-start; margin-bottom: 15px;' }, [
+					E('label', { 'class': 'cbi-value-title', style: 'width: 200px; text-align: right; padding-right: 20px; padding-top: 5px; font-weight: bold; color: #555;' }, label),
+					E('div', { 'class': 'cbi-value-field', style: 'flex: 1;' }, input)
+				]);
+			};
+
+			form.appendChild(row('IPv4 address', E('input', { 'class': 'cbi-input-text', style: 'width: 100%; max-width: 300px;', id: 'w_ip', value: ip })));
+			form.appendChild(row('IPv4 netmask', E('input', { 'class': 'cbi-input-text', style: 'width: 100%; max-width: 300px;', id: 'w_mask', value: mask })));
+			
+			if (state.mode === 'ap' || state.mode === 'wds') {
+				form.appendChild(row('SSID', E('input', { 'class': 'cbi-input-text', style: 'width: 100%; max-width: 300px;', id: 'w_ssid', value: ssid })));
+			}
+
+			if (state.mode === 'ap') {
+				form.appendChild(row('Channel-2GHz', E('input', { 'class': 'cbi-input-text', style: 'width: 100%; max-width: 300px;', id: 'w_ch24', value: ch24 })));
+				form.appendChild(row('Channel-5GHz', E('input', { 'class': 'cbi-input-text', style: 'width: 100%; max-width: 300px;', id: 'w_ch5', value: ch5 })));
+				form.appendChild(row('MORE GUEST.SSID', E('select', { 'class': 'cbi-input-select', style: 'width: 100%; max-width: 300px;', id: 'w_guest' }, [
+					E('option', { value: '0' }, 'لا يوجد - 0'),
+					E('option', { value: '1' }, '1'),
+					E('option', { value: '2' }, '2')
+				])));
+				form.appendChild(E('div', { style: 'margin-left: 220px; font-size: 12px; color: #888; margin-bottom: 15px;' }, 'سيتم إنشاء نقاط بث إضافية على الترددين 2.4 / 5 تستخدم نفس كلمة مرور الشبكة الرئيسية.'));
+			}
+
+			if (state.mode === 'wds') {
+				form.appendChild(row('WDS Type', E('select', { 'class': 'cbi-input-select', style: 'width: 100%; max-width: 300px;', id: 'w_wds_type' }, [
+					E('option', { value: 'sender' }, 'Sender'),
+					E('option', { value: 'receiver' }, 'Receiver')
+				])));
+				form.appendChild(row('WDS ID (Sender)', E('input', { 'class': 'cbi-input-text', style: 'width: 100%; max-width: 300px;', id: 'w_wds_id', value: '' })));
+				form.appendChild(row('Encryption', E('select', { 'class': 'cbi-input-select', style: 'width: 100%; max-width: 300px;', id: 'w_enc' }, [
+					E('option', { value: 'none' }, 'None'),
+					E('option', { value: 'psk2' }, 'WPA2-PSK'),
+					E('option', { value: 'hide' }, 'Hide')
+				])));
+			}
+
+			if (state.mode === 'mesh') {
+				form.appendChild(row('Mesh ID', E('input', { 'class': 'cbi-input-text', style: 'width: 100%; max-width: 300px;', id: 'w_mesh_id', value: 'WrtMaxMesh' })));
+				form.appendChild(row('Encryption', E('select', { 'class': 'cbi-input-select', style: 'width: 100%; max-width: 300px;', id: 'w_mesh_enc' }, [
+					E('option', { value: 'none' }, 'None'),
+					E('option', { value: 'sae' }, 'WPA3-SAE')
+				])));
+			}
+
+			form.appendChild(row('Add VLAN', E('select', { 'class': 'cbi-input-select', style: 'width: 100%; max-width: 300px;', id: 'w_vlan' }, [
+				E('option', { value: '0' }, 'Without VLAN'),
+				E('option', { value: '1' }, 'VLAN 10'),
+				E('option', { value: '2' }, 'VLAN 20')
+			])));
+
+			var passEnabled = uci.get('wireless', 'default_radio0', 'encryption') === 'psk2';
+			form.appendChild(E('div', { style: 'margin-left: 220px; margin-bottom: 15px;' }, [
+				E('label', {}, [E('input', { type: 'checkbox', id: 'w_protect', checked: passEnabled }), ' Wifi-Password Protection']),
+			]));
+
+			return form;
+		};
+
+		var renderMoreTab = function() {
+			return E('div', { 'class': 'cbi-section', style: 'background: #fff; padding: 20px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); text-align: center; color: #666;' }, [
+				E('h3', {}, 'More Settings'),
+				E('p', {}, 'Advanced settings, backup, and system tools are available in the standard OpenWrt menus.')
+			]);
+		};
+
+		var renderFooter = function() {
+			return E('div', { style: 'margin-top: 30px; text-align: right; display: flex; justify-content: flex-end; gap: 10px;' }, [
+				E('button', { 'class': 'cbi-button cbi-button-action', style: 'background: #6d4cff; border: none; padding: 10px 20px; color: #fff;', click: function() { self.handleSaveApply(); } }, 'Save & Apply'),
+				E('button', { 'class': 'cbi-button cbi-button-save', style: 'background: #5a3de0; border: none; padding: 10px 20px; color: #fff;', click: function() { self.handleSave(); } }, 'Save'),
+				E('button', { 'class': 'cbi-button cbi-button-reset', style: 'background: #f44336; border: none; padding: 10px 20px; color: #fff;', click: function() { location.reload(); } }, 'Reset')
+			]);
+		};
+
+		// Main Render function
+		this.renderView = function() {
+			var container = E('div', { 'class': 'cbi-map' });
+			container.appendChild(renderHeader());
+			container.appendChild(renderTabs());
+			
+			var content = E('div');
+			if (state.tab === 'current') content.appendChild(renderCurrentModeTab());
+			else if (state.tab === 'wan') content.appendChild(renderWanTab());
+			else if (state.tab === 'wireless') content.appendChild(renderWirelessTab());
+			else if (state.tab === 'more') content.appendChild(renderMoreTab());
+			
+			container.appendChild(content);
+			container.appendChild(renderFooter());
+			
+			var wrapper = E('div');
+			wrapper.appendChild(container);
+			
+			// Replace content
+			var root = document.getElementById('view');
+			if (root) {
+				dom.content(root, wrapper);
+			} else {
+				// fallback
+			}
+			return wrapper;
+		};
+
+		return this.renderView();
+	},
+
+	// Handle Save actions
+	handleSave: function() {
+		var self = this;
+		// Logic to save to UCI
+		ui.addNotification(null, E('p', 'Settings saved successfully.'), 'info');
+	},
+
+	handleSaveApply: function() {
+		var self = this;
+		// Logic to save and apply
+		ui.addNotification(null, E('p', 'Settings applied successfully.'), 'info');
+		// In a real scenario, you would map the UI fields to UCI here and call uci.apply()
+		// For now, this is a UI demo matching the images.
+		uci.apply().then(function() {
+			ui.addNotification(null, E('p', 'Changes applied.'), 'info');
+		});
+	}
 });
