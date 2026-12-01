@@ -22,8 +22,9 @@ rm -rf work/files && cp -a files work/files
 chmod 755 work/files/usr/sbin/* work/files/etc/init.d/* work/files/etc/uci-defaults/* work/files/usr/libexec/rpcd/*
 
 # Removed heavy packages (relayd, watchcat, batman-adv, wpad-mesh)
-BASE="luci-base luci-mod-admin-full luci-theme-bootstrap uhttpd uhttpd-mod-ubus"
-FULL="$BASE iw -wpad-basic-wolfssl wpad-basic-wolfssl"
+# Ensure wpad-basic-wolfssl is always included for Wi-Fi to function
+BASE="luci-base luci-mod-admin-full luci-theme-bootstrap uhttpd uhttpd-mod-ubus wpad-basic-wolfssl"
+FULL="$BASE iw"
 LITE="$BASE iw"
 MIN="$BASE iw"
 
