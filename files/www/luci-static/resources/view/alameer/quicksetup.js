@@ -13,7 +13,8 @@ return view.extend({
 		var self = this;
 		var state = {
 			tab: 'current',
-			mode: 'ap' // Default mode
+			mode: 'ap', // Default mode
+			vlanInput: '' // To store the VLAN ID
 		};
 
 		// Detect current mode based on UCI
@@ -106,7 +107,7 @@ return view.extend({
 					E('button', { 
 						'class': 'cbi-button cbi-button-reset', 
 						style: 'background: #e0e0e0; color: #333; border: none; padding: 10px 20px; font-size: 14px;',
-						click: function() { state.tab = 'wan'; self.renderView(); } // Show modes in WAN tab
+						click: function() { state.tab = 'wan'; self.renderView(); }
 					}, 'Change Mode')
 				])
 			]);
@@ -121,9 +122,8 @@ return view.extend({
 			var disableDhcp = uci.get('dhcp', 'lan', 'ignore') === '1';
 
 			var form = E('div', { 'class': 'cbi-section', style: 'background: #fff; padding: 20px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.05);' });
-			
-			// Mode Selector inside WAN
 			form.appendChild(renderModeCards());
+			
 			if (state.mode !== 'pppoe') {
 				form.appendChild(E('div', { style: 'text-align: center; color: #666; margin-bottom: 20px;' }, 'Select PPPoE Dial-up above to configure WAN settings.'));
 				return form;
@@ -211,11 +211,16 @@ return view.extend({
 				])));
 			}
 
-			form.appendChild(row('Add VLAN', E('select', { 'class': 'cbi-input-select', style: 'width: 100%; max-width: 300px;', id: 'w_vlan' }, [
-				E('option', { value: '0' }, 'Without VLAN'),
-				E('option', { value: '1' }, 'VLAN 10'),
-				E('option', { value: '2' }, 'VLAN 20')
-			])));
+			// --- VLAN Input Section ---
+			form.appendChild(row('Add VLAN', E('input', { 
+				'class': 'cbi-input-text', 
+				style: 'width: 100%; max-width: 300px;', 
+				id: 'w_vlan', 
+				placeholder: 'Enter VLAN ID (e.g. 20)', 
+				value: state.vlanInput,
+				input: function(ev) { state.vlanInput = ev.target.value; }
+			})));
+			form.appendChild(E('div', { style: 'margin-left: 220px; font-size: 12px; color: #888; margin-bottom: 15px;' }, 'أدخل رقم VLAN (مثال: 20). سيتم إنشاء واجهات وشبكات واي فاي جديدة تلقائياً.'));
 
 			var passEnabled = uci.get('wireless', 'default_radio0', 'encryption') === 'psk2';
 			form.appendChild(E('div', { style: 'margin-left: 220px; margin-bottom: 15px;' }, [
@@ -258,12 +263,9 @@ return view.extend({
 			var wrapper = E('div');
 			wrapper.appendChild(container);
 			
-			// Replace content
 			var root = document.getElementById('view');
 			if (root) {
 				dom.content(root, wrapper);
-			} else {
-				// fallback
 			}
 			return wrapper;
 		};
@@ -271,21 +273,84 @@ return view.extend({
 		return this.renderView();
 	},
 
-	// Handle Save actions
+	// Function to handle the automated VLAN creation
+	applyVlans: function(vlanId) {
+		if (!vlanId || isNaN(vlanId) || vlanId < 2 || vlanId > 4094) {
+			ui.addNotification(null, E('p', 'خطأ: يرجى إدخال رقم VLAN صحيح بين 2 و 4094.'), 'error');
+			return false;
+		}
+
+		var devName = 'eth0.1.' + vlanId;
+		var brName = 'br-vlan' + vlanId;
+		var ifName = 'vlan' + vlanId;
+
+		// 1. إنشاء جهاز VLAN (802.1q)
+		var vlanDev = 'dev_vlan' + vlanId;
+		uci.add('network', 'device', vlanDev);
+		uci.set('network', vlanDev, 'type', '8021q');
+		uci.set('network', vlanDev, 'ifname', 'eth0.1');
+		uci.set('network', vlanDev, 'vid', vlanId);
+		uci.set('network', vlanDev, 'name', devName);
+
+		// 2. إنشاء جسر Bridge
+		var bridgeDev = 'br_vlan' + vlanId;
+		uci.add('network', 'device', bridgeDev);
+		uci.set('network', bridgeDev, 'type', 'bridge');
+		uci.set('network', bridgeDev, 'name', brName);
+		uci.set('network', bridgeDev, 'ports', [devName]);
+		uci.set('network', bridgeDev, 'ipv6', '0');
+
+		// 3. إنشاء واجهة غير مُدارة (Unmanaged Interface)
+		uci.add('network', 'interface', ifName);
+		uci.set('network', ifName, 'proto', 'none');
+		uci.set('network', ifName, 'device', brName);
+
+		// 4. إنشاء شبكات واي فاي جديدة وربطها بالـ VLAN
+		// 2.4GHz
+		var w24 = 'vlan' + vlanId + '_2g';
+		uci.add('wireless', 'wifi-iface', w24);
+		uci.set('wireless', w24, 'device', 'radio1'); // 2.4G
+		uci.set('wireless', w24, 'mode', 'ap');
+		uci.set('wireless', w24, 'ssid', 'VLAN' + vlanId + '_2G');
+		uci.set('wireless', w24, 'network', ifName);
+		uci.set('wireless', w24, 'encryption', 'none'); // بدون كلمة مرور كما طلبت
+
+		// 5GHz
+		var w5 = 'vlan' + vlanId + '_5g';
+		uci.add('wireless', 'wifi-iface', w5);
+		uci.set('wireless', w5, 'device', 'radio0'); // 5G
+		uci.set('wireless', w5, 'mode', 'ap');
+		uci.set('wireless', w5, 'ssid', 'VLAN' + vlanId + '_5G');
+		uci.set('wireless', w5, 'network', ifName);
+		uci.set('wireless', w5, 'encryption', 'none');
+
+		return true;
+	},
+
 	handleSave: function() {
 		var self = this;
-		// Logic to save to UCI
-		ui.addNotification(null, E('p', 'Settings saved successfully.'), 'info');
+		if (state.vlanInput) {
+			if (self.applyVlans(state.vlanInput)) {
+				uci.save();
+				ui.addNotification(null, E('p', 'تم حفظ إعدادات VLAN بنجاح. (يتطلب تطبيق التغييرات)'), 'info');
+			}
+		} else {
+			ui.addNotification(null, E('p', 'Settings saved successfully.'), 'info');
+		}
 	},
 
 	handleSaveApply: function() {
 		var self = this;
-		// Logic to save and apply
-		ui.addNotification(null, E('p', 'Settings applied successfully.'), 'info');
-		// In a real scenario, you would map the UI fields to UCI here and call uci.apply()
-		// For now, this is a UI demo matching the images.
-		uci.apply().then(function() {
-			ui.addNotification(null, E('p', 'Changes applied.'), 'info');
+		
+		// تنفيذ أوامر الـ VLAN إذا تم إدخال رقم
+		if (state.vlanInput) {
+			if (!self.applyVlans(state.vlanInput)) return;
+		}
+		
+		uci.save().then(function() {
+			uci.apply().then(function() {
+				ui.addNotification(null, E('p', 'تم تطبيق جميع الإعدادات بنجاح!'), 'info');
+			});
 		});
 	}
 });
