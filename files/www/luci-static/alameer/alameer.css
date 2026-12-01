@@ -16,9 +16,62 @@ body.al-open #al-drawer{transform:none}
 body.al-open #al-ov{display:block}
 #al-drawer .al-head{padding:16px;text-align:center;border-bottom:1px solid #222a4d}
 #al-drawer .al-head img{width:90px;border-radius:50%}
-#al-drawer h4{margin:14px 16px 4px;color:var(--al-acc);font-size:12px;letter-spacing:1px;text-transform:uppercase}
-#al-drawer a{display:block;padding:10px 20px;color:var(--al-txt);text-decoration:none;border-left:3px solid transparent}
-#al-drawer a:hover,#al-drawer a.active{background:#1a2347;border-left-color:var(--al-pri);color:#fff}
+
+/* --- Accordion Menu Styles --- */
+.al-menu-group { margin-bottom: 2px; }
+.al-menu-title {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px 20px;
+    color: var(--al-acc);
+    font-size: 13px;
+    font-weight: bold;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    cursor: pointer;
+    user-select: none;
+    transition: background 0.2s;
+    border-left: 3px solid transparent;
+}
+.al-menu-title:hover { background: #1a2347; }
+.al-caret { font-size: 10px; transition: transform 0.2s; }
+.al-menu-group.open .al-caret { transform: rotate(180deg); }
+.al-menu-items {
+    display: none;
+    background: #0b1020;
+    padding-bottom: 5px;
+}
+.al-menu-group.open .al-menu-items { display: block; }
+.al-menu-group.active-group > .al-menu-title { color: #fff; background: #1a2347; border-left-color: var(--al-pri); }
+
+.al-menu-single {
+    display: block;
+    padding: 12px 20px;
+    color: var(--al-txt);
+    text-decoration: none;
+    font-size: 13px;
+    font-weight: bold;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    border-left: 3px solid transparent;
+}
+.al-menu-single:hover { background: #1a2347; color: #fff; }
+
+#al-drawer a.al-menu-items a, #al-drawer .al-menu-items a {
+    display: block;
+    padding: 10px 20px 10px 35px;
+    color: var(--al-txt);
+    text-decoration: none;
+    font-size: 14px;
+    border-left: 3px solid transparent;
+}
+#al-drawer .al-menu-items a:hover, #al-drawer .al-menu-items a.active {
+    background: #1a2347;
+    border-left-color: var(--al-pri);
+    color: #fff;
+}
+
 /* dark content */
 .cbi-section,.cbi-map,.table,.cbi-tabmenu+.cbi-tabcontainer,.tr,.td,.th,.modal,.cbi-value{color:var(--al-txt)}
 .cbi-section,.al-card{background:#151d3d!important;border:1px solid #232c55!important;border-radius:8px;padding:12px;margin-bottom:14px}
