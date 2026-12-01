@@ -3,7 +3,8 @@
 	'use strict';
 	
 	// Detect login page and add the 'sysauth' class to body for custom styling
-	if (document.querySelector('form[action*="login"]') || document.querySelector('input[name="luci_username"]')) {
+	// Fixed detection for OpenWrt 22.03+
+	if (document.querySelector('input[name="luci_username"]') || window.location.pathname === '/cgi-bin/luci' || window.location.pathname === '/cgi-bin/luci/') {
 		document.body.classList.add('sysauth');
 		return; // Stop execution on the login page
 	}
@@ -31,18 +32,43 @@
 		top.innerHTML = '<button class="al-burger" aria-label="menu">&#9776;</button>' +
 			'<a class="al-brand" href="/cgi-bin/luci/admin/status/overview"><img src="/luci-static/alameer/logo.png" alt=""><span class="al-title">Alameer / WrtMax</span></a><span class="al-sp"></span>';
 		if (ind) top.appendChild(ind); /* keeps LuCI unsaved-changes indicator */
+		
 		var ov = document.createElement('div'); ov.id = 'al-ov'; ov.onclick = close;
 		var dr = document.createElement('nav'); dr.id = 'al-drawer';
 		var html = '<div class="al-head"><img src="/luci-static/alameer/logo.png" alt=""><div>WrtMax Firmware</div></div>';
 		var here = location.pathname + location.search;
+		
 		groups.forEach(function (g) {
-			html += '<h4>' + g.t.replace(/</g, '&lt;') + '</h4>';
-			if (!g.s.length && g.h) html += '<a href="' + g.h + '">' + g.t + '</a>';
-			g.s.forEach(function (s) {
-				html += '<a href="' + s.h + '"' + (here.indexOf(s.h) >= 0 ? ' class="active"' : '') + '>' + s.t.replace(/</g, '&lt;') + '</a>';
+			if (!g.s.length && g.h) {
+				// Direct link (no sub-items)
+				html += '<a href="' + g.h + '" class="al-menu-single">' + g.t.replace(/</g, '&lt;') + '</a>';
+			} else if (g.s.length) {
+				// Group with sub-items (Accordion style)
+				var activeGroup = false;
+				var sublinks = '';
+				g.s.forEach(function (s) {
+					var isActive = here.indexOf(s.h) >= 0;
+					if (isActive) activeGroup = true;
+					sublinks += '<a href="' + s.h + '"' + (isActive ? ' class="active"' : '') + '>' + s.t.replace(/</g, '&lt;') + '</a>';
+				});
+				
+				html += '<div class="al-menu-group' + (activeGroup ? ' active-group' : '') + '">';
+				html += '<div class="al-menu-title">' + g.t.replace(/</g, '&lt;') + ' <span class="al-caret">▼</span></div>';
+				html += '<div class="al-menu-items">' + sublinks + '</div>';
+				html += '</div>';
+			}
+		});
+		
+		dr.innerHTML = html;
+
+		// Add click event to toggle accordion
+		dr.querySelectorAll('.al-menu-title').forEach(function (el) {
+			el.addEventListener('click', function () {
+				var group = this.parentElement;
+				group.classList.toggle('open');
 			});
 		});
-		dr.innerHTML = html;
+
 		dr.addEventListener('click', function (e) { if (e.target.tagName === 'A') close(); });
 		document.body.appendChild(top); document.body.appendChild(ov); document.body.appendChild(dr);
 		top.querySelector('.al-burger').onclick = function () { document.body.classList.toggle('al-open'); };
