@@ -35,7 +35,7 @@ for r in radio0 radio1; do
 		setradio "$r" 6 HT20 2g
 		addiface alameer_2g "$r" AbduRaheem_2G
 	elif echo "$b" | grep -qE '5g|11a'; then
-		setradio "$r" 36 VHT80 5g
+		setradio "$r" 36 VHT40 5g
 		addiface alameer_5g "$r" AbduRaheem_5G
 	fi
 done
@@ -46,10 +46,11 @@ if ! uci -q show wireless | grep -q 'alameer_2g'; then
 	addiface alameer_2g radio1 AbduRaheem_2G
 fi
 if ! uci -q show wireless | grep -q 'alameer_5g'; then
-	setradio radio0 36 VHT80 5g
+	setradio radio0 36 VHT40 5g
 	addiface alameer_5g radio0 AbduRaheem_5G
 fi
 
 uci commit wireless
-wifi reload 2>/dev/null
+wifi reload
+wifi up
 exit 0
