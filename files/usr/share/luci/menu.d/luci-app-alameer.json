@@ -1,13 +1,15 @@
 {
+	"admin/quicksetup": {
+		"title": "Quick Setup",
+		"order": 1,
+		"action": { "type": "view", "path": "alameer/quicksetup" },
+		"depends": { "acl": [ "luci-app-alameer" ] }
+	},
 	"admin/alameer": {
 		"title": "Alameer Tools",
 		"order": 90,
 		"action": { "type": "firstchild" },
 		"depends": { "acl": [ "luci-app-alameer" ] }
-	},
-	"admin/alameer/quicksetup": {
-		"title": "Quick Setup", "order": 1,
-		"action": { "type": "view", "path": "alameer/quicksetup" }
 	},
 	"admin/alameer/spectrum": {
 		"title": "WiFi Analyzer", "order": 2,
