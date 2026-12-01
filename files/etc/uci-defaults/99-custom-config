@@ -10,7 +10,6 @@ set alameer.main.ip='192.168.1.20'
 set alameer.main.netmask='255.255.255.0'
 set alameer.main.gateway='192.168.1.1'
 set alameer.main.country='US'
-set alameer.main.wifi_key='ChangeMe1234'
 set alameer.loopguard=loopguard
 set alameer.loopguard.enabled='1'
 set alameer.loopguard.uplink='eth0.2'
@@ -76,6 +75,9 @@ uci -q commit wireless
 
 # --- Theme fallback (if build-time injection did not run) ---
 /usr/sbin/alameer-inject-theme 2>/dev/null
+
+# Remove root password to allow passwordless login to LuCI
+passwd -d root
 
 /etc/init.d/alameer-loopguard enable
 exit 0
