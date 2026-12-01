@@ -196,7 +196,7 @@ return view.extend({
 			]);
 		};
 
-		// Main Render logic
+		// Main Render
 		this.renderView = function() {
 			var content = E('div');
 			if (state.tab === 'current') content.appendChild(renderCurrentModeTab());
@@ -227,26 +227,22 @@ return view.extend({
 		}
 		var devName = 'eth0.1.' + vlanId, brName = 'br-vlan' + vlanId, ifName = 'vlan' + vlanId;
 
-		// 1. Device (802.1q)
 		uci.add('network', 'device', 'dev_vlan' + vlanId);
 		uci.set('network', 'dev_vlan' + vlanId, 'type', '8021q');
 		uci.set('network', 'dev_vlan' + vlanId, 'ifname', 'eth0.1');
 		uci.set('network', 'dev_vlan' + vlanId, 'vid', vlanId);
 		uci.set('network', 'dev_vlan' + vlanId, 'name', devName);
 
-		// 2. Bridge
 		uci.add('network', 'device', 'br_vlan' + vlanId);
 		uci.set('network', 'br_vlan' + vlanId, 'type', 'bridge');
 		uci.set('network', 'br_vlan' + vlanId, 'name', brName);
 		uci.set('network', 'br_vlan' + vlanId, 'ports', [devName]);
 		uci.set('network', 'br_vlan' + vlanId, 'ipv6', '0');
 
-		// 3. Interface (Unmanaged)
 		uci.add('network', 'interface', ifName);
 		uci.set('network', ifName, 'proto', 'none');
 		uci.set('network', ifName, 'device', brName);
 
-		// 4. Wireless (2.4G & 5G)
 		uci.add('wireless', 'wifi-iface', 'vlan' + vlanId + '_2g');
 		uci.set('wireless', 'vlan' + vlanId + '_2g', 'device', 'radio1');
 		uci.set('wireless', 'vlan' + vlanId + '_2g', 'mode', 'ap');
@@ -266,15 +262,15 @@ return view.extend({
 
 	handleSave: function() {
 		if (state.vlanInput && !this.applyVlans(state.vlanInput)) return;
-		uci.save();
+		return uci.save();
 	},
 
 	handleSaveApply: function() {
 		if (state.vlanInput && !this.applyVlans(state.vlanInput)) return;
-		uci.save().then(function() {
-			uci.apply().then(function() {
-				ui.addNotification(null, E('p', 'تم تطبيق الإعدادات بنجاح!'), 'info');
-			});
+		return uci.save().then(function() {
+			return uci.apply();
+		}).then(function() {
+			ui.addNotification(null, E('p', 'تم تطبيق الإعدادات بنجاح!'), 'info');
 		});
 	}
 });
