@@ -16,62 +16,9 @@ body.al-open #al-drawer{transform:none}
 body.al-open #al-ov{display:block}
 #al-drawer .al-head{padding:16px;text-align:center;border-bottom:1px solid #222a4d}
 #al-drawer .al-head img{width:90px;border-radius:50%}
-
-/* --- Accordion Menu Styles --- */
-.al-menu-group { margin-bottom: 2px; }
-.al-menu-title {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 12px 20px;
-    color: var(--al-acc);
-    font-size: 13px;
-    font-weight: bold;
-    letter-spacing: 1px;
-    text-transform: uppercase;
-    cursor: pointer;
-    user-select: none;
-    transition: background 0.2s;
-    border-left: 3px solid transparent;
-}
-.al-menu-title:hover { background: #1a2347; }
-.al-caret { font-size: 10px; transition: transform 0.2s; }
-.al-menu-group.open .al-caret { transform: rotate(180deg); }
-.al-menu-items {
-    display: none;
-    background: #0b1020;
-    padding-bottom: 5px;
-}
-.al-menu-group.open .al-menu-items { display: block; }
-.al-menu-group.active-group > .al-menu-title { color: #fff; background: #1a2347; border-left-color: var(--al-pri); }
-
-.al-menu-single {
-    display: block;
-    padding: 12px 20px;
-    color: var(--al-txt);
-    text-decoration: none;
-    font-size: 13px;
-    font-weight: bold;
-    letter-spacing: 1px;
-    text-transform: uppercase;
-    border-left: 3px solid transparent;
-}
-.al-menu-single:hover { background: #1a2347; color: #fff; }
-
-#al-drawer a.al-menu-items a, #al-drawer .al-menu-items a {
-    display: block;
-    padding: 10px 20px 10px 35px;
-    color: var(--al-txt);
-    text-decoration: none;
-    font-size: 14px;
-    border-left: 3px solid transparent;
-}
-#al-drawer .al-menu-items a:hover, #al-drawer .al-menu-items a.active {
-    background: #1a2347;
-    border-left-color: var(--al-pri);
-    color: #fff;
-}
-
+#al-drawer h4{margin:14px 16px 4px;color:var(--al-acc);font-size:12px;letter-spacing:1px;text-transform:uppercase}
+#al-drawer a{display:block;padding:10px 20px;color:var(--al-txt);text-decoration:none;border-left:3px solid transparent}
+#al-drawer a:hover,#al-drawer a.active{background:#1a2347;border-left-color:var(--al-pri);color:#fff}
 /* dark content */
 .cbi-section,.cbi-map,.table,.cbi-tabmenu+.cbi-tabcontainer,.tr,.td,.th,.modal,.cbi-value{color:var(--al-txt)}
 .cbi-section,.al-card{background:#151d3d!important;border:1px solid #232c55!important;border-radius:8px;padding:12px;margin-bottom:14px}
@@ -201,3 +148,57 @@ body.sysauth .cbi-button-apply:hover {
 body.sysauth footer {
     display: none !important;
 }
+
+/* ========================================= */
+/* --- Quick Setup Page Customizations --- */
+/* ========================================= */
+.cbi-tabmenu {
+    display: flex !important;
+    list-style: none !important;
+    padding: 0 !important;
+    margin: 0 0 20px 0 !important;
+    border-bottom: 2px solid #2c3766 !important;
+}
+.cbi-tabmenu .cbi-tab {
+    padding: 10px 20px !important;
+    cursor: pointer !important;
+    background: #0b1020 !important;
+    color: #8b93b5 !important;
+    border: 1px solid #2c3766 !important;
+    border-bottom: none !important;
+    margin-right: 5px !important;
+    border-radius: 6px 6px 0 0 !important;
+    font-weight: bold !important;
+}
+.cbi-tabmenu .cbi-tab-active {
+    background: #151d3d !important;
+    color: #fff !important;
+    border-bottom: 2px solid #151d3d !important;
+    margin-bottom: -2px !important;
+}
+
+.al-mode-grid {
+    display: grid !important;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)) !important;
+    gap: 15px !important;
+    margin-bottom: 25px !important;
+}
+.al-mode-card {
+    padding: 20px !important;
+    border-radius: 8px !important;
+    text-align: center !important;
+    cursor: pointer !important;
+    border: 3px solid transparent !important;
+    transition: all 0.2s !important;
+    color: #fff !important;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.3) !important;
+}
+.al-mode-card:hover { opacity: 0.9 !important; }
+.al-mode-card.selected { border-color: #fff !important; box-shadow: 0 0 15px rgba(255,255,255,0.5) !important; }
+.al-mode-icon { font-size: 40px !important; margin-bottom: 10px !important; }
+.al-mode-title { font-weight: bold !important; font-size: 16px !important; }
+
+.al-card-pppoe { background: #f44336 !important; }
+.al-card-ap { background: #4caf50 !important; }
+.al-card-wds { background: #2196f3 !important; }
+.al-card-mesh { background: #9c27b0 !important; }
