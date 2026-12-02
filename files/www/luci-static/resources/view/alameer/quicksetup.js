@@ -141,6 +141,14 @@ return view.extend({
 				]);
 			};
 
+			// Channels list
+			var ch2g = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12', '13'];
+			var ch5g = ['36', '40', '44', '48', '52', '56', '60', '64', '100', '104', '108', '112', '116', '120', '124', '128', '132', '136', '140', '149', '153', '157', '161', '165'];
+
+			// In Phicomm K2: radio0 = 5GHz, radio1 = 2.4GHz
+			var currentCh2g = uci.get('wireless', 'radio1', 'channel') || '6';
+			var currentCh5g = uci.get('wireless', 'radio0', 'channel') || '36';
+
 			var content = [
 				renderModeCards(),
 				row('IPv4 address', E('input', { 'class': 'cbi-input-text', id: 'w_ip', value: uci.get('network', 'lan', 'ipaddr') || '192.168.1.20' })),
@@ -151,8 +159,12 @@ return view.extend({
 				content.push(row('SSID', E('input', { 'class': 'cbi-input-text', id: 'w_ssid', value: getSSID() })));
 			}
 			if (state.mode === 'ap') {
-				content.push(row('Channel-2GHz', E('input', { 'class': 'cbi-input-text', id: 'w_ch24', value: uci.get('wireless', 'radio0', 'channel') || '6' })));
-				content.push(row('Channel-5GHz', E('input', { 'class': 'cbi-input-text', id: 'w_ch5', value: uci.get('wireless', 'radio1', 'channel') || '36' })));
+				content.push(row('Channel-2GHz', E('select', { 'class': 'cbi-input-select', id: 'w_ch24' }, 
+					ch2g.map(function(ch) { return E('option', { value: ch, selected: ch === currentCh2g }, ch + ' (' + (2407 + parseInt(ch)*5) + ' MHz)'); })
+				)));
+				content.push(row('Channel-5GHz', E('select', { 'class': 'cbi-input-select', id: 'w_ch5' }, 
+					ch5g.map(function(ch) { return E('option', { value: ch, selected: ch === currentCh5g }, ch + ' (' + (5000 + parseInt(ch)*5) + ' MHz)'); })
+				)));
 				content.push(row('MORE GUEST.SSID', E('select', { 'class': 'cbi-input-select', id: 'w_guest' }, [
 					E('option', { value: '0' }, 'لا يوجد - 0'),
 					E('option', { value: '1' }, '1'),
@@ -196,6 +208,15 @@ return view.extend({
 			]);
 		};
 
+		// Custom Footer with Buttons
+		var renderFooter = function() {
+			return E('div', { 'class': 'cbi-page-actions', style: 'margin-top:20px; text-align:right; display:flex; justify-content:flex-end; gap:10px;' }, [
+				E('button', { 'class': 'cbi-button cbi-button-action', style: 'background:#6d4cff; color:#fff; padding:10px 20px;', click: function() { self.handleSaveApply(); } }, 'Save & Apply'),
+				E('button', { 'class': 'cbi-button cbi-button-save', style: 'background:#5a3de0; color:#fff; padding:10px 20px;', click: function() { self.handleSave(); } }, 'Save'),
+				E('button', { 'class': 'cbi-button cbi-button-reset', style: 'background:#f44336; color:#fff; padding:10px 20px;', click: function() { location.reload(); } }, 'Reset')
+			]);
+		};
+
 		// Main Render
 		this.renderView = function() {
 			var content = E('div');
@@ -207,7 +228,8 @@ return view.extend({
 			var container = E('div', { 'class': 'cbi-map' }, [
 				E('h2', {}, 'Quick Setup'),
 				renderTabs(),
-				content
+				content,
+				renderFooter()
 			]);
 
 			var root = document.getElementById('view');
@@ -218,6 +240,31 @@ return view.extend({
 		};
 
 		return this.renderView();
+	},
+
+	// Save the values from inputs to UCI
+	applyChanges: function() {
+		var self = this;
+		// Network
+		var ip = document.getElementById('w_ip');
+		var mask = document.getElementById('w_mask');
+		if (ip) uci.set('network', 'lan', 'ipaddr', ip.value);
+		if (mask) uci.set('network', 'lan', 'netmask', mask.value);
+
+		// Wireless
+		var ssid = document.getElementById('w_ssid');
+		var ch24 = document.getElementById('w_ch24');
+		var ch5 = document.getElementById('w_ch5');
+
+		if (ssid) uci.set('wireless', 'default_radio0', 'ssid', ssid.value);
+		if (ch24) uci.set('wireless', 'radio1', 'channel', ch24.value); // 2.4G
+		if (ch5) uci.set('wireless', 'radio0', 'channel', ch5.value); // 5G
+
+		// VLAN Logic
+		if (state.vlanInput) {
+			if (!self.applyVlans(state.vlanInput)) return false;
+		}
+		return true;
 	},
 
 	applyVlans: function(vlanId) {
@@ -244,14 +291,14 @@ return view.extend({
 		uci.set('network', ifName, 'device', brName);
 
 		uci.add('wireless', 'wifi-iface', 'vlan' + vlanId + '_2g');
-		uci.set('wireless', 'vlan' + vlanId + '_2g', 'device', 'radio1');
+		uci.set('wireless', 'vlan' + vlanId + '_2g', 'device', 'radio1'); // 2.4G
 		uci.set('wireless', 'vlan' + vlanId + '_2g', 'mode', 'ap');
 		uci.set('wireless', 'vlan' + vlanId + '_2g', 'ssid', 'VLAN' + vlanId + '_2G');
 		uci.set('wireless', 'vlan' + vlanId + '_2g', 'network', ifName);
 		uci.set('wireless', 'vlan' + vlanId + '_2g', 'encryption', 'none');
 
 		uci.add('wireless', 'wifi-iface', 'vlan' + vlanId + '_5g');
-		uci.set('wireless', 'vlan' + vlanId + '_5g', 'device', 'radio0');
+		uci.set('wireless', 'vlan' + vlanId + '_5g', 'device', 'radio0'); // 5G
 		uci.set('wireless', 'vlan' + vlanId + '_5g', 'mode', 'ap');
 		uci.set('wireless', 'vlan' + vlanId + '_5g', 'ssid', 'VLAN' + vlanId + '_5G');
 		uci.set('wireless', 'vlan' + vlanId + '_5g', 'network', ifName);
@@ -261,16 +308,21 @@ return view.extend({
 	},
 
 	handleSave: function() {
-		if (state.vlanInput && !this.applyVlans(state.vlanInput)) return;
-		return uci.save();
+		if (this.applyChanges()) {
+			uci.save();
+			ui.addNotification(null, E('p', 'تم حفظ الإعدادات.'), 'info');
+		}
 	},
 
 	handleSaveApply: function() {
-		if (state.vlanInput && !this.applyVlans(state.vlanInput)) return;
-		return uci.save().then(function() {
-			return uci.apply();
-		}).then(function() {
-			ui.addNotification(null, E('p', 'تم تطبيق الإعدادات بنجاح!'), 'info');
-		});
+		var self = this;
+		if (this.applyChanges()) {
+			uci.save().then(function() {
+				uci.apply().then(function() {
+					ui.addNotification(null, E('p', 'تم تطبيق الإعدادات بنجاح!'), 'info');
+					setTimeout(function() { location.reload(); }, 2000);
+				});
+			});
+		}
 	}
 });
