@@ -1,6 +1,5 @@
 #!/bin/sh
 # Alameer LoopGuard: per-port storm / loop detection with automatic isolation.
-# NOTE: per-port switch counters rely on `swconfig ... get mib` (best-effort on mt7620 esw).
 S=/tmp/alameer; mkdir -p $S; LOG=$S/loop.log; : > $S/dmesg.last
 g() { v=$(uci -q get alameer.loopguard.$1); echo "${v:-$2}"; }
 PPS_MAX=$(g pps_max 30000); MC_MAX=$(g mc_max 1500); STRIKES=$(g strikes 3)
@@ -10,7 +9,7 @@ LANP=$(g lan_ports "0 1 2 3"); WANP=$(g wan_port 4)
 now() { cut -d. -f1 /proc/uptime; }
 log() { echo "$(date '+%F %T') $*" >> $LOG; logger -t alameer-loopguard "$*"; tail -n 100 $LOG > $LOG.t && mv $LOG.t $LOG; }
 id_of() { echo "$1" | tr '.:-' '___'; }
-sw_read() { # port -> "rx mc"
+sw_read() { 
 	o=$(swconfig dev $SW port "$1" get mib 2>/dev/null)
 	rx=$(echo "$o" | awk '/Rx/ && /Pkt/ && !/Bad/ {print $NF; exit}')
 	mc=$(echo "$o" | awk '/Rx/ && /Multi/ {print $NF; exit}')
@@ -19,7 +18,7 @@ sw_read() { # port -> "rx mc"
 net_read() { echo "$(cat /sys/class/net/$1/statistics/rx_packets 2>/dev/null || echo 0) $(cat /sys/class/net/$1/statistics/multicast 2>/dev/null || echo 0)"; }
 is_uplink() { [ "$1" = "$UPLINK" ] || { [ "$1" = "p$WANP" ]; }; }
 
-isolate() { # name kind
+isolate() { 
 	n="$1"; k="$2"; is_uplink "$n" && return
 	[ -f $S/iso_$(id_of $n) ] && return
 	if [ "$k" = sw ]; then swconfig dev $SW port "${n#p}" set disable 1 2>/dev/null
@@ -58,7 +57,6 @@ while :; do
 		iso=false; [ -f $S/iso_$i ] && iso=true
 		JSON="${JSON}${JSON:+,}{\"name\":\"$n\",\"type\":\"$k\",\"rx_pps\":$drx,\"mc_pps\":$dmc,\"strikes\":$st,\"isolated\":$iso}"
 	done < $S/targets
-	# kernel loop signature
 	last=$(dmesg 2>/dev/null | grep 'own address as source address' | tail -n1)
 	if [ -n "$last" ] && [ "$last" != "$(cat $S/dmesg.last)" ]; then
 		echo "$last" > $S/dmesg.last
@@ -70,5 +68,5 @@ while :; do
 	fi
 	restore
 	echo "{\"ports\":[$JSON],\"limits\":{\"pps\":$PPS_MAX,\"mc\":$MC_MAX,\"strikes\":$STRIKES,\"isolate_secs\":$ISO},\"uplink\":\"$UPLINK\"}" > $S/ports.json
-	sleep 1
+	sleep 5 # تم تعديلها هنا لتسريع الإقلاع
 done
