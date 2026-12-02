@@ -89,7 +89,6 @@ return view.extend({
 
 		var renderMoreTab = function() { return E('div', { 'class': 'cbi-section', style: 'text-align: center; padding: 40px; color: #8b93b5;' }, [ E('h3', { style: 'color: #fff;' }, 'More Settings'), E('p', {}, 'Advanced settings are available in the standard OpenWrt menus.') ]); };
 
-		// أزرار الحفظ
 		var renderFooter = function() {
 			return E('div', { 'class': 'cbi-page-actions', style: 'margin-top:20px; text-align:right; display:flex; justify-content:flex-end; gap:10px;' }, [
 				E('button', { 'class': 'cbi-button cbi-button-action', style: 'background:#6d4cff; color:#fff; padding:10px 20px;', click: function() { self.handleSaveApply(); } }, 'Save & Apply'),
@@ -113,9 +112,7 @@ return view.extend({
 		return this.renderView();
 	},
 
-	// الحفظ الفعلي
 	handleSaveApply: function() {
-		var self = this;
 		var ip = document.getElementById('w_ip'); if (ip) uci.set('network', 'lan', 'ipaddr', ip.value);
 		var mask = document.getElementById('w_mask'); if (mask) uci.set('network', 'lan', 'netmask', mask.value);
 		var ssid = document.getElementById('w_ssid'); if (ssid) { uci.set('wireless', 'default_radio0', 'ssid', ssid.value); uci.set('wireless', 'default_radio1', 'ssid', ssid.value); }
@@ -140,7 +137,5 @@ return view.extend({
 			setTimeout(function() { location.reload(); }, 2500);
 		});
 	},
-	handleSave: function() {
-		this.handleSaveApply(); // تبسيطاً، اجعل زر الحفظ يقوم بنفس الوظيفة
-	}
+	handleSave: function() { this.handleSaveApply(); }
 });
