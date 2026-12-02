@@ -3,10 +3,9 @@
 	'use strict';
 	
 	// Detect login page and add the 'sysauth' class to body for custom styling
-	// Fixed condition: only apply if the actual login input exists
 	if (document.querySelector('input[name="luci_username"]')) {
 		document.body.classList.add('sysauth');
-		return; // Stop execution on the login page
+		return; 
 	}
 
 	function collect() {
@@ -16,12 +15,15 @@
 		root.querySelectorAll(':scope > li').forEach(function (li) {
 			var top = li.querySelector(':scope > a');
 			var subs = [];
-			li.querySelectorAll(':scope > ul a').forEach(function (a) { subs.push({ t: a.textContent.trim(), h: a.getAttribute('href') }); });
+			li.querySelectorAll(':scope > ul a').forEach(function (a) { 
+				subs.push({ t: a.textContent.trim(), h: a.getAttribute('href') }); 
+			});
 			if (top) groups.push({ t: top.textContent.trim(), h: top.getAttribute('href'), s: subs });
 		});
 		return groups;
 	}
 	function close() { document.body.classList.remove('al-open'); }
+	
 	function render() {
 		var groups = collect();
 		if (!groups.length) return false;
@@ -31,7 +33,7 @@
 		var top = document.createElement('div'); top.id = 'al-top';
 		top.innerHTML = '<button class="al-burger" aria-label="menu">&#9776;</button>' +
 			'<a class="al-brand" href="/cgi-bin/luci/admin/status/overview"><img src="/luci-static/alameer/logo.png" alt=""><span class="al-title">Alameer / WrtMax</span></a><span class="al-sp"></span>';
-		if (ind) top.appendChild(ind); /* keeps LuCI unsaved-changes indicator */
+		if (ind) top.appendChild(ind); 
 		
 		var ov = document.createElement('div'); ov.id = 'al-ov'; ov.onclick = close;
 		var dr = document.createElement('nav'); dr.id = 'al-drawer';
@@ -40,10 +42,10 @@
 		
 		groups.forEach(function (g) {
 			if (!g.s.length && g.h) {
-				// Direct link (no sub-items)
+				// Direct link
 				html += '<a href="' + g.h + '" class="al-menu-single">' + g.t.replace(/</g, '&lt;') + '</a>';
 			} else if (g.s.length) {
-				// Group with sub-items (Accordion style)
+				// Group with sub-items (Accordion)
 				var activeGroup = false;
 				var sublinks = '';
 				g.s.forEach(function (s) {
@@ -52,7 +54,7 @@
 					sublinks += '<a href="' + s.h + '"' + (isActive ? ' class="active"' : '') + '>' + s.t.replace(/</g, '&lt;') + '</a>';
 				});
 				
-				html += '<div class="al-menu-group' + (activeGroup ? ' active-group' : '') + '">';
+				html += '<div class="al-menu-group' + (activeGroup ? ' open active-group' : '') + '">';
 				html += '<div class="al-menu-title">' + g.t.replace(/</g, '&lt;') + ' <span class="al-caret">▼</span></div>';
 				html += '<div class="al-menu-items">' + sublinks + '</div>';
 				html += '</div>';
@@ -61,7 +63,7 @@
 		
 		dr.innerHTML = html;
 
-		// Add click event to toggle accordion
+		// Accordion toggle logic
 		dr.querySelectorAll('.al-menu-title').forEach(function (el) {
 			el.addEventListener('click', function () {
 				var group = this.parentElement;
