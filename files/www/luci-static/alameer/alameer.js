@@ -1,12 +1,27 @@
-/* Alameer: replaces LuCI bootstrap nav with fixed top bar + sliding drawer */
 (function () {
 	'use strict';
 	
-	// Detect login page accurately
-	if (document.querySelector('input[name="luci_username"]')) {
-		document.body.classList.add('sysauth');
-		return; // Stop execution on the login page
+	function isLoginPage() {
+		return !!document.querySelector('input[name="luci_username"]') || 
+		       window.location.pathname === '/cgi-bin/luci' || 
+		       window.location.pathname === '/cgi-bin/luci/';
 	}
+
+	function applySysauth() {
+		if (isLoginPage()) {
+			if (document.body) {
+				document.body.classList.add('sysauth');
+			} else {
+				document.addEventListener('DOMContentLoaded', function() {
+					document.body.classList.add('sysauth');
+				});
+			}
+			return true;
+		}
+		return false;
+	}
+
+	if (applySysauth()) return; // Stop if on login page
 
 	function collect() {
 		var root = document.querySelector('#mainmenu') || document.querySelector('ul.nav');
@@ -15,9 +30,7 @@
 		root.querySelectorAll(':scope > li').forEach(function (li) {
 			var top = li.querySelector(':scope > a');
 			var subs = [];
-			li.querySelectorAll(':scope > ul a').forEach(function (a) { 
-				subs.push({ t: a.textContent.trim(), h: a.getAttribute('href') }); 
-			});
+			li.querySelectorAll(':scope > ul a').forEach(function (a) { subs.push({ t: a.textContent.trim(), h: a.getAttribute('href') }); });
 			if (top) groups.push({ t: top.textContent.trim(), h: top.getAttribute('href'), s: subs });
 		});
 		return groups;
@@ -42,10 +55,8 @@
 		
 		groups.forEach(function (g) {
 			if (!g.s.length && g.h) {
-				// Direct link
 				html += '<a href="' + g.h + '" class="al-menu-single">' + g.t.replace(/</g, '&lt;') + '</a>';
 			} else if (g.s.length) {
-				// Group with sub-items (Accordion)
 				var activeGroup = false;
 				var sublinks = '';
 				g.s.forEach(function (s) {
@@ -53,7 +64,6 @@
 					if (isActive) activeGroup = true;
 					sublinks += '<a href="' + s.h + '"' + (isActive ? ' class="active"' : '') + '>' + s.t.replace(/</g, '&lt;') + '</a>';
 				});
-				
 				html += '<div class="al-menu-group' + (activeGroup ? ' open active-group' : '') + '">';
 				html += '<div class="al-menu-title">' + g.t.replace(/</g, '&lt;') + ' <span class="al-caret">▼</span></div>';
 				html += '<div class="al-menu-items">' + sublinks + '</div>';
@@ -62,23 +72,20 @@
 		});
 		
 		dr.innerHTML = html;
-
-		// Accordion toggle logic
 		dr.querySelectorAll('.al-menu-title').forEach(function (el) {
-			el.addEventListener('click', function () {
-				var group = this.parentElement;
-				group.classList.toggle('open');
-			});
+			el.addEventListener('click', function () { this.parentElement.classList.toggle('open'); });
 		});
-
 		dr.addEventListener('click', function (e) { if (e.target.tagName === 'A') close(); });
 		document.body.appendChild(top); document.body.appendChild(ov); document.body.appendChild(dr);
 		top.querySelector('.al-burger').onclick = function () { document.body.classList.toggle('al-open'); };
 		return true;
 	}
+	
 	function init() {
+		if (applySysauth()) return;
 		if (render()) return;
 		var tries = 0, mo = new MutationObserver(function () {
+			if (applySysauth()) { mo.disconnect(); return; }
 			if (render() || ++tries > 50) mo.disconnect();
 		});
 		mo.observe(document.body, { childList: true, subtree: true });
