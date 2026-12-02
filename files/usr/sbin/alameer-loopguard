@@ -68,5 +68,5 @@ while :; do
 	fi
 	restore
 	echo "{\"ports\":[$JSON],\"limits\":{\"pps\":$PPS_MAX,\"mc\":$MC_MAX,\"strikes\":$STRIKES,\"isolate_secs\":$ISO},\"uplink\":\"$UPLINK\"}" > $S/ports.json
-	sleep 5 # تم تعديلها هنا لتسريع الإقلاع
+	sleep 5
 done
