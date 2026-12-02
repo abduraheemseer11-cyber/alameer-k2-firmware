@@ -103,7 +103,9 @@ input,select,textarea,.cbi-input-text,.cbi-input-select{background:#0b1020!impor
 canvas.al-canvas{width:100%;height:320px;background:#0b1020;border-radius:8px}
 @media(max-width:640px){#al-top .al-title{display:none}.al-row label{min-width:100%}}
 
+/* ========================================= */
 /* --- Custom Login Page (sysauth) --- */
+/* ========================================= */
 body.sysauth {
     background: #0b1020 !important;
     display: flex !important;
@@ -116,11 +118,11 @@ body.sysauth {
 body.sysauth #maincontent {
     width: 100% !important;
     max-width: 380px !important;
-    background: #151d3d !important;
+    background: #1a0f2e !important; /* لون بنفسجي غامق مطابق للصورة */
     padding: 40px 30px !important;
     border-radius: 12px !important;
-    border: 1px solid #2c3766 !important;
-    box-shadow: 0 10px 30px rgba(0,0,0,0.6) !important;
+    border: 1px solid #3b2063 !important; /* حدود بنفسجية */
+    box-shadow: 0 10px 30px rgba(109, 76, 255, 0.2) !important; /* توهج بنفسجي */
     text-align: center !important;
     position: relative !important;
     margin: 0 !important;
@@ -141,7 +143,7 @@ body.sysauth .cbi-map h2 {
     margin-bottom: 25px !important;
     font-size: 20px !important;
     font-weight: bold !important;
-    text-align: center !important;
+    text-align: left !important;
     border: none !important;
     padding: 0 !important;
 }
@@ -159,12 +161,12 @@ body.sysauth .cbi-value {
 body.sysauth .cbi-value-title {
     display: block !important;
     text-align: left !important;
-    color: #8b93b5 !important;
+    color: #d1c4e9 !important; /* لون فاتح */
     font-size: 14px !important;
     margin-bottom: 5px !important;
     padding: 0 !important;
     width: 100% !important;
-    font-weight: normal !important;
+    font-weight: bold !important;
 }
 body.sysauth .cbi-value-field {
     width: 100% !important;
@@ -176,33 +178,44 @@ body.sysauth .cbi-input-text {
     width: 100% !important;
     box-sizing: border-box !important;
     height: 45px !important;
-    background: #0b1020 !important;
-    border: 1px solid #6d4cff !important;
+    background: #110821 !important; /* خلفية الحقل */
+    border: 1px solid #4a2c8a !important;
     border-radius: 6px !important;
     color: #fff !important;
     padding: 0 15px !important;
     font-size: 16px !important;
+    transition: all 0.3s ease !important;
 }
 body.sysauth .cbi-input-text:focus {
     outline: none !important;
-    border-color: #22d3ee !important;
-    box-shadow: 0 0 8px #22d3ee !important;
+    border-color: #9b51e0 !important; /* لون التوهج */
+    box-shadow: 0 0 10px #9b51e0 !important;
 }
 body.sysauth .cbi-button-apply {
     width: 100% !important;
-    height: 45px !important;
+    height: 50px !important;
     font-size: 16px !important;
     font-weight: bold !important;
-    margin-top: 15px !important;
-    background: #6d4cff !important;
+    margin-top: 20px !important;
+    background: #8a2be2 !important; /* زر بنفسجي مشرق */
     border: none !important;
     border-radius: 6px !important;
     cursor: pointer !important;
     color: #fff !important;
     text-shadow: none !important;
+    transition: background 0.3s !important;
 }
 body.sysauth .cbi-button-apply:hover {
-    background: #5a3de0 !important;
+    background: #9b51e0 !important;
+}
+/* خط فاصل قبل الزر */
+body.sysauth .cbi-section::after {
+    content: "" !important;
+    display: block !important;
+    width: 100% !important;
+    height: 1px !important;
+    background: #3b2063 !important;
+    margin: 20px 0 10px 0 !important;
 }
 body.sysauth footer {
     display: none !important;
