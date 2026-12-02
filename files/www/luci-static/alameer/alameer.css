@@ -152,25 +152,24 @@ body.sysauth footer {
 /* ========================================= */
 /* --- Quick Setup Page Customizations --- */
 /* ========================================= */
-.cbi-tabmenu {
+.al-tabs-container {
     display: flex !important;
-    list-style: none !important;
-    padding: 0 !important;
-    margin: 0 0 20px 0 !important;
+    flex-wrap: wrap !important;
+    gap: 5px !important;
+    margin-bottom: 20px !important;
     border-bottom: 2px solid #2c3766 !important;
 }
-.cbi-tabmenu .cbi-tab {
+.al-tab-btn {
     padding: 10px 20px !important;
     cursor: pointer !important;
     background: #0b1020 !important;
     color: #8b93b5 !important;
     border: 1px solid #2c3766 !important;
     border-bottom: none !important;
-    margin-right: 5px !important;
     border-radius: 6px 6px 0 0 !important;
     font-weight: bold !important;
 }
-.cbi-tabmenu .cbi-tab-active {
+.al-tab-btn.al-tab-active {
     background: #151d3d !important;
     color: #fff !important;
     border-bottom: 2px solid #151d3d !important;
@@ -179,7 +178,7 @@ body.sysauth footer {
 
 .al-mode-grid {
     display: grid !important;
-    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)) !important;
+    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)) !important;
     gap: 15px !important;
     margin-bottom: 25px !important;
 }
