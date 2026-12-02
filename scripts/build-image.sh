@@ -7,7 +7,7 @@ ROOT="$(pwd)"
 # استخدام إصدار OpenWrt من بيئة GitHub Actions، مع تعيين 24.10.8 كافتراضي
 VER="${OPENWRT_VERSION:-24.10.8}"
 PROFILE="${PROFILE:-phicomm_k2-v22.4}"
-MAX_IMAGE_BYTES="${MAX_IMAGE_BYTES:-6500000}"
+MAX_IMAGE_BYTES="${MAX_IMAGE_BYTES:-7500000}"
 
 IB_NAME="openwrt-imagebuilder-${VER}-ramips-mt7620.Linux-x86_64"
 # استخدام الامتداد .tar.zst للإصدارات الحديثة
@@ -31,8 +31,8 @@ rm -rf work/files && cp -a files work/files
 ./scripts/inject-theme-assets.sh work/files "$VER"
 chmod 755 work/files/usr/sbin/* work/files/etc/init.d/* work/files/etc/uci-defaults/* work/files/usr/libexec/rpcd/*
 
-# إضافة حزم أساسية لمنع أخطاء التبعيات (libc, libgcc) وضمان عمل الواي فاي (wpad)
-BASE="luci-base luci-mod-admin-full luci-theme-bootstrap uhttpd uhttpd-mod-ubus wpad-basic-wolfssl libc libgcc"
+# إضافة حزم أساسية (استخدام wpad-basic-mbedtls لتجنب التعارض في الإصدار 24.10)
+BASE="luci-base luci-mod-admin-full luci-theme-bootstrap uhttpd uhttpd-mod-ubus wpad-basic-mbedtls libc libgcc"
 FULL="$BASE iw"
 LITE="$BASE iw"
 MIN="$BASE iw"
