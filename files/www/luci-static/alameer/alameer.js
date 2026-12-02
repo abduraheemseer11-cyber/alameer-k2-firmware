@@ -3,8 +3,8 @@
 	'use strict';
 	
 	// Detect login page and add the 'sysauth' class to body for custom styling
-	// Fixed detection for OpenWrt 22.03+
-	if (document.querySelector('input[name="luci_username"]') || window.location.pathname === '/cgi-bin/luci' || window.location.pathname === '/cgi-bin/luci/') {
+	// Fixed condition: only apply if the actual login input exists
+	if (document.querySelector('input[name="luci_username"]')) {
 		document.body.classList.add('sysauth');
 		return; // Stop execution on the login page
 	}
