@@ -6,7 +6,7 @@ ROOT="$(pwd)"
 
 VER="${OPENWRT_VERSION:-24.10.8}"
 PROFILE="${PROFILE:-phicomm_k2-v22.4}"
-MAX_IMAGE_BYTES="${MAX_IMAGE_BYTES:-6000000}" # تم تقليل الحد الأقصى لتسريع الإقلاع
+MAX_IMAGE_BYTES="${MAX_IMAGE_BYTES:-6500000}"
 
 IB_NAME="openwrt-imagebuilder-${VER}-ramips-mt7620.Linux-x86_64"
 IB_URL="https://downloads.openwrt.org/releases/${VER}/targets/ramips/mt7620/${IB_NAME}.tar.zst"
@@ -27,8 +27,8 @@ rm -rf work/files && cp -a files work/files
 ./scripts/inject-theme-assets.sh work/files "$VER"
 chmod 755 work/files/usr/sbin/* work/files/etc/init.d/* work/files/etc/uci-defaults/* work/files/usr/libexec/rpcd/*
 
-# حزم أساسية خفيفة جداً (بدون IPv6 وبدون حزم ثقيلة)
-BASE="luci-base luci-mod-system luci-mod-status luci-mod-network luci-theme-bootstrap uhttpd uhttpd-mod-ubus wpad-basic-mbedtls libc libgcc iw"
+# تم إعادة luci-mod-admin-full لكي تعمل القائمة الجانبية الخاصة بك
+BASE="luci-base luci-mod-admin-full luci-theme-bootstrap uhttpd uhttpd-mod-ubus wpad-basic-mbedtls libc libgcc iw"
 FULL="$BASE"
 LITE="$BASE"
 MIN="$BASE"
@@ -38,8 +38,8 @@ for tier in FULL LITE MIN; do
   PKGS="${!tier}"
   echo "=== Building Tier $tier: $PKGS"
   
-  # إزالة حزم IPv6 والحزم غير الضرورية إجبارياً لتوفير المساحة
-  make -C "work/$IB_NAME" image PROFILE="$PROFILE" PACKAGES="$PKGS -dnsmasq -odhcpd -odhcp6c -ip6tables -kmod-ipv6" FILES="$ROOT/work/files" >/dev/null
+  # إزالة الحزم الثقيلة و IPv6 و PPPoE غير المستخدمة لتقليل الحجم
+  make -C "work/$IB_NAME" image PROFILE="$PROFILE" PACKAGES="$PKGS -dnsmasq -odhcpd -odhcp6c -ip6tables -kmod-ipv6 -ppp -ppp-mod-pppoe" FILES="$ROOT/work/files" >/dev/null
   
   SYS=$(ls work/$IB_NAME/bin/targets/ramips/mt7620/*"$PROFILE"*sysupgrade.bin | head -n1)
   SIZE=$(stat -c %s "$SYS")
