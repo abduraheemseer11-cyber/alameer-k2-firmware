@@ -25,7 +25,7 @@ UCI
 
 uci -q set system.@system[0].hostname='Alameer-AP'
 
-# --- Network: 5-port switch + AP, static management IP, no DHCP ---
+# --- Network: 5-port switch + AP, static management IP ---
 for s in $(uci -q show network | sed -n "s/^\(network\.[^.]*\)\.name='br-lan'$/\1/p"); do
 	uci -q get "$s.ports" | grep -qw eth0.2 || uci add_list "$s.ports"='eth0.2'
 	uci -q set "$s.stp"='1'
@@ -40,31 +40,11 @@ set network.lan.netmask='255.255.255.0'
 set network.lan.gateway='192.168.1.1'
 delete network.lan.dns
 add_list network.lan.dns='192.168.1.1'
-set dhcp.lan.ignore='1'
 UCI
-uci -q delete dhcp.lan.start; uci -q delete dhcp.lan.limit
 
-uci commit network; uci commit dhcp; uci commit system; uci commit alameer
-
-# --- Disable unnecessary services to speed up boot & close ports ---
-# Disable SSH (Dropbear)
-/etc/init.d/dropbear disable
-/etc/init.d/dropbear stop 2>/dev/null
-
-# Disable DNS/DHCP Server (Dnsmasq) - Closes port 53 and 67
-/etc/init.d/dnsmasq disable
-/etc/init.d/dnsmasq stop 2>/dev/null
-
-# Disable IPv6 DHCP (Odhcpd)
-/etc/init.d/odhcpd disable
-/etc/init.d/odhcpd stop 2>/dev/null
-
-# Disable Firewall (Not needed in AP mode)
-/etc/init.d/firewall disable
-/etc/init.d/firewall stop 2>/dev/null
+uci commit network; uci commit system; uci commit alameer
 
 # --- Wireless ---
-# Force enable radios and set channel width to 40MHz for 5GHz
 uci -q set wireless.radio0.disabled='0'
 uci -q set wireless.radio1.disabled='0'
 uci -q set wireless.radio0.htmode='VHT40'
@@ -72,8 +52,6 @@ uci -q set wireless.radio1.htmode='HT20'
 uci -q commit wireless
 
 /usr/sbin/alameer-reset-wireless
-
-# --- Theme fallback (if build-time injection did not run) ---
 /usr/sbin/alameer-inject-theme 2>/dev/null
 
 # Remove root password to allow passwordless login to LuCI
