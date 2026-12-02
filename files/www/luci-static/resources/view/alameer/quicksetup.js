@@ -34,17 +34,17 @@ return view.extend({
 				{ id: 'wireless', title: 'Wireless Settings' },
 				{ id: 'more', title: 'More Settings' }
 			];
-			var ul = E('ul', { 'class': 'cbi-tabmenu' });
+			var container = E('div', { 'class': 'al-tabs-container' });
 			tabs.forEach(function(t) {
-				ul.appendChild(E('li', {
-					'class': 'cbi-tab' + (state.tab === t.id ? ' cbi-tab-active' : ''),
+				container.appendChild(E('div', {
+					'class': 'al-tab-btn' + (state.tab === t.id ? ' al-tab-active' : ''),
 					click: function() {
 						state.tab = t.id;
 						self.renderView();
 					}
 				}, t.title));
 			});
-			return ul;
+			return container;
 		};
 
 		var renderModeCards = function() {
@@ -82,7 +82,7 @@ return view.extend({
 			return E('div', { 'class': 'cbi-section', style: 'text-align: center; padding: 40px 20px;' }, [
 				E('h3', { style: 'font-size: 24px; margin-bottom: 10px;' }, d.title),
 				E('p', { style: 'color: #8b93b5; margin-bottom: 30px;' }, d.desc),
-				E('div', { style: 'display: flex; justify-content: center; gap: 15px;' }, [
+				E('div', { style: 'display: flex; justify-content: center; gap: 15px; flex-wrap: wrap;' }, [
 					E('button', { 
 						'class': 'cbi-button cbi-button-action',
 						click: function() {
@@ -158,7 +158,7 @@ return view.extend({
 					E('option', { value: '1' }, '1'),
 					E('option', { value: '2' }, '2')
 				])));
-				content.push(E('div', { 'class': 'cbi-value' }, E('div', { 'class': 'cbi-value-field', style: 'margin-left: 35%; color: #8b93b5; font-size: 12px;' }, 'سيتم إنشاء نقاط بث إضافية على الترددين 2.4 / 5 تستخدم نفس كلمة مرور الشبكة الرئيسية.')));
+				content.push(E('div', { 'class': 'cbi-value' }, E('div', { 'class': 'cbi-value-field', style: 'color: #8b93b5; font-size: 12px; padding-top: 5px;' }, 'سيتم إنشاء نقاط بث إضافية على الترددين 2.4 / 5 تستخدم نفس كلمة مرور الشبكة الرئيسية.')));
 			}
 
 			if (state.mode === 'wds') {
@@ -182,7 +182,7 @@ return view.extend({
 				'class': 'cbi-input-text', id: 'w_vlan', placeholder: 'Enter VLAN ID (e.g. 20)', value: state.vlanInput,
 				input: function(ev) { state.vlanInput = ev.target.value; }
 			})));
-			content.push(E('div', { 'class': 'cbi-value' }, E('div', { 'class': 'cbi-value-field', style: 'margin-left: 35%; color: #8b93b5; font-size: 12px;' }, 'أدخل رقم VLAN. سيتم إنشاء واجهات وشبكات واي فاي جديدة تلقائياً.')));
+			content.push(E('div', { 'class': 'cbi-value' }, E('div', { 'class': 'cbi-value-field', style: 'color: #8b93b5; font-size: 12px; padding-top: 5px;' }, 'أدخل رقم VLAN. سيتم إنشاء واجهات وشبكات واي فاي جديدة تلقائياً.')));
 
 			content.push(row('Wifi-Password Protection', E('input', { type: 'checkbox', id: 'w_protect', checked: uci.get('wireless', 'default_radio0', 'encryption') === 'psk2' })));
 
