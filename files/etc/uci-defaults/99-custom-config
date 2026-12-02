@@ -1,5 +1,5 @@
 #!/bin/sh
-# Alameer first-boot configuration. Runs once; never overrides user config after upgrade.
+# Alameer first-boot configuration.
 [ "$(uci -q get alameer.main.initialized)" = "1" ] && exit 0
 
 touch /etc/config/alameer
@@ -54,11 +54,10 @@ uci -q commit wireless
 /usr/sbin/alameer-reset-wireless
 /usr/sbin/alameer-inject-theme 2>/dev/null
 
-# Remove root password to allow passwordless login to LuCI
+# Remove root password
 passwd -d root
 
 /etc/init.d/alameer-loopguard enable
-# Enable custom port 53 blocking script
 /etc/init.d/block53 enable
 /etc/init.d/block53 start
 
