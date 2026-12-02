@@ -5,8 +5,10 @@ for h in /usr/lib/lua/luci/view/themes/bootstrap/header.htm \
          /usr/share/ucode/luci/template/themes/bootstrap/header.ut \
          /usr/share/ucode/luci/template/sysauth.ut; do
 	[ -f "$h" ] || continue
-	sed -i '/alameer\.css/d' "$h"
-	sed -i '/alameer\.js/d' "$h"
-	sed -i '0,/<\/head>/s##<link rel="stylesheet" href="/luci-static/alameer/alameer.css?v=4">\n<script src="/luci-static/alameer/alameer.js?v=4" defer></script>\n</head>#' "$h"
+	# Remove any old references to avoid duplicates
+	sed -i 's#<link rel="stylesheet" href="/luci-static/alameer/alameer.css[^>]*>##g' "$h"
+	sed -i 's#<script src="/luci-static/alameer/alameer.js[^>]*></script>##g' "$h"
+	# Inject the new ones
+	sed -i '0,/<\/head>/s##<link rel="stylesheet" href="/luci-static/alameer/alameer.css?v=5">\n<script src="/luci-static/alameer/alameer.js?v=5" defer></script>\n</head>#' "$h"
 done
 exit 0
