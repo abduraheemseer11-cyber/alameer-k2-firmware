@@ -2,10 +2,10 @@
 (function () {
 	'use strict';
 	
-	// Detect login page and add the 'sysauth' class to body for custom styling
+	// Detect login page accurately
 	if (document.querySelector('input[name="luci_username"]')) {
 		document.body.classList.add('sysauth');
-		return; 
+		return; // Stop execution on the login page
 	}
 
 	function collect() {
