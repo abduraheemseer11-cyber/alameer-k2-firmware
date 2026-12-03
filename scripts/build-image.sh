@@ -12,16 +12,19 @@ MAX_IMAGE_BYTES="${MAX_IMAGE_BYTES:-6500000}"
 
 IB_NAME="openwrt-imagebuilder-${VER}-${TARGET}-${SUBTARGET}.Linux-x86_64"
 
+# إنشاء مجلدات العمل دائماً (هذا كان سبب الفشل السابق)
+mkdir -p work out/"$PROFILE"
+
 # استخدم ImageBuilder الممرر من الـ workflow إن وجد
 if [[ -n "${IMAGEBUILDER:-}" && -f "${IMAGEBUILDER}/Makefile" ]]; then
   IB_DIR="$IMAGEBUILDER"
+  echo "Using ImageBuilder from IMAGEBUILDER: $IB_DIR"
 else
   IB_DIR="$ROOT/work/$IB_NAME"
   if [[ ! -f "$IB_DIR/Makefile" ]]; then
-    mkdir -p "$ROOT/work"
     case "$VER" in
-      24.*) EXT="tar.zst" ;;
-      *)    EXT="tar.xz" ;;
+      24.*|23.05*) EXT="tar.zst" ;;
+      *)           EXT="tar.xz"  ;;
     esac
     IB_URL="https://downloads.openwrt.org/releases/${VER}/targets/${TARGET}/${SUBTARGET}/${IB_NAME}.${EXT}"
     echo "Downloading: $IB_URL"
@@ -37,15 +40,28 @@ else
 fi
 
 [[ -f "$IB_DIR/Makefile" ]] || { echo "ERROR: ImageBuilder not found at $IB_DIR"; exit 1; }
+echo "ImageBuilder ready at: $IB_DIR"
 
-mkdir -p out/"$PROFILE"
+# تحقق من وجود الـ profile واطبع المتوفر عند الفشل
+if ! grep -q "Profile:.*${PROFILE}" "$IB_DIR/.targetinfo" 2>/dev/null; then
+  echo "WARNING: profile '$PROFILE' not found in $IB_DIR/.targetinfo"
+  echo "Available profiles:"
+  grep "Profile:" "$IB_DIR/.targetinfo" | sed 's/^/  /' || true
+fi
 
 # Stage overlay files
-rm -rf work/files && cp -a files work/files
-[ "${BUILD_REGDB:-0}" = "1" ] && ./scripts/build-regdb.sh work/files
-./scripts/inject-theme-assets.sh work/files "$VER"
+rm -rf work/files
+if [ -d files ]; then
+  cp -a files work/files
+else
+  echo "WARNING: 'files/' directory not found, using empty overlay"
+  mkdir -p work/files
+fi
 
-# chmod آمن حتى لا يفشل عند عدم وجود ملفات مطابقة
+[ "${BUILD_REGDB:-0}" = "1" ] && ./scripts/build-regdb.sh work/files
+[ -x scripts/inject-theme-assets.sh ] && ./scripts/inject-theme-assets.sh work/files "$VER"
+
+# chmod آمن
 for d in work/files/usr/sbin work/files/etc/init.d work/files/etc/uci-defaults work/files/usr/libexec/rpcd; do
   [[ -d "$d" ]] && find "$d" -type f -exec chmod 755 {} +
 done
@@ -53,8 +69,8 @@ find scripts -maxdepth 1 -name '*.sh' -type f -exec chmod 755 {} +
 
 # اختيار حزمة wpad حسب إصدار OpenWrt
 case "$VER" in
-  23.*|24.*) WPAD="wpad-basic-mbedtls" ;;
-  *)        WPAD="wpad-basic-wolfssl" ;;
+  23.05*|24.*) WPAD="wpad-basic-mbedtls" ;;
+  *)           WPAD="wpad-basic-wolfssl" ;;
 esac
 
 BASE="luci-base luci-mod-admin-full luci-theme-bootstrap uhttpd uhttpd-mod-ubus"
@@ -67,7 +83,6 @@ for tier in FULL LITE MIN; do
   PKGS="${!tier}"
   echo "=== Tier $tier: $PKGS"
 
-  # تنظيف مخرجات المحاولة السابقة
   rm -rf "$IB_DIR/bin/targets/${TARGET}/${SUBTARGET}"
 
   LOG="$ROOT/work/build-${tier}.log"
@@ -77,14 +92,15 @@ for tier in FULL LITE MIN; do
   set -e
 
   if [ $RC -ne 0 ]; then
-    echo "Tier $tier failed (exit $RC). Last log lines:"
-    tail -n 40 "$LOG" || true
+    echo "Tier $tier failed (exit $RC). Last 80 log lines:"
+    tail -n 80 "$LOG" || true
     continue
   fi
 
   SYS=$(find "$IB_DIR/bin/targets/${TARGET}/${SUBTARGET}" -maxdepth 1 -type f -name "*${PROFILE}*sysupgrade.bin" | head -n1)
   if [ -z "$SYS" ]; then
     echo "Tier $tier: no sysupgrade image found"
+    ls -la "$IB_DIR/bin/targets/${TARGET}/${SUBTARGET}" 2>/dev/null || true
     continue
   fi
 
@@ -95,10 +111,12 @@ for tier in FULL LITE MIN; do
     built=1
     echo "$tier" > out/"$PROFILE"/TIER.txt
     break
+  else
+    echo "Tier $tier: image too large, trying next tier"
   fi
 done
 
-[ "$built" = 1 ] || { echo "ERROR: image too large or all tiers failed"; exit 1; }
+[ "$built" = 1 ] || { echo "ERROR: all tiers failed or produced oversized images"; exit 1; }
 
 cp "$IB_DIR"/bin/targets/${TARGET}/${SUBTARGET}/*"$PROFILE"*.bin out/"$PROFILE"/
 ls -l out/"$PROFILE"
